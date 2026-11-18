@@ -23,16 +23,20 @@ type NormalizedError = {
 };
 
 const normalizeError = (error: unknown): NormalizedError => {
-  const data = error as ErrorData;
+  const data: ErrorData = error && typeof error === "object" ? error : {};
   const declaredStatus =
     error instanceof AppError
       ? error.statusCode
       : Number(data.statusCode ?? data.status ?? 500);
   const statusCode =
-    declaredStatus >= 400 && declaredStatus < 500 ? declaredStatus : 500;
+    Number.isInteger(declaredStatus) &&
+    declaredStatus >= 400 &&
+    declaredStatus <= 599
+      ? declaredStatus
+      : 500;
 
   let code = statusCode < 500 ? "BAD_REQUEST" : "INTERNAL_ERROR";
-  if (typeof data.code === "string") code = data.code;
+  if (statusCode < 500 && typeof data.code === "string") code = data.code;
   if (error instanceof AppError) code = error.code;
 
   const message =
@@ -117,7 +121,10 @@ const ErrorHook: FastifyPluginAsync = async (fastify) => {
       err: request.routeOptions.config.audit?.omitRequestedChanges
         ? normalized
         : error,
-      route: request.url,
+      route: request.routeOptions.url || "unmatched",
+      requestId: request.id,
+      method: request.method,
+      statusCode: normalized.statusCode,
       userId: request.user?.id,
     });
 

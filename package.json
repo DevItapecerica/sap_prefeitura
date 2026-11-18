@@ -14,6 +14,7 @@
     "build": "npm run clean && tsc -p .",
     "check": "tsc --noEmit && npm run check:scripts",
     "check:scripts": "tsc -p tsconfig.scripts.json",
+    "test:observability:db": "tsx scripts/test-observability-mariadb.ts",
     "test:permissions:db": "tsx scripts/test-action-permissions-mariadb.ts",
     "test:permissions:runtime": "tsx scripts/test-action-permissions-runtime.ts",
     "test:permissions:safety": "node --import tsx --test scripts/test-action-permissions-mariadb.test.ts",
