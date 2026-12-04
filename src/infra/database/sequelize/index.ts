@@ -5,6 +5,7 @@ import { fileURLToPath, pathToFileURL } from "url";
 import { Sequelize, DataTypes } from "sequelize";
 import { DATABASE_URL } from "../../../core/env.js";
 import { DbObject } from "../../../core/types/DbTypes.js";
+import { instrumentQueries } from "./instrument-queries.js";
 import { isSequelizeModelFile } from "./model-loader.js";
 
 const __filename: string = fileURLToPath(import.meta.url);
@@ -19,6 +20,8 @@ const sequelize = new Sequelize(envVar, {
   dialect: "mariadb",
   logging: false,
 });
+
+instrumentQueries(sequelize);
 
 // Carrega todos os models da pasta /model
 const modelDir = path.join(__dirname, "./models");

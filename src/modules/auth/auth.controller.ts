@@ -6,19 +6,18 @@ import { makeAuthEventPublisher } from "./factories/auth-events.factory.js";
 import { makeApplicationEventContext } from "../../infra/http/fastify/application-event-context.js";
 import { AUTH_EVENTS } from "./application/events/auth.events.js";
 
+import {
+  makeRefreshCookieOptions,
+  REFRESH_TOKEN_PATH,
+} from "./session-policy.js";
+
 const authEvents = makeAuthEventPublisher();
 
 const REFRESH_TOKEN_COOKIE = "refresh_token";
-const REFRESH_TOKEN_MAX_AGE_SECONDS = 8 * 60 * 60;
-const REFRESH_TOKEN_PATH = "/api";
 
-const refreshCookieOptions = {
-  httpOnly: true,
-  sameSite: "lax" as const,
-  secure: NODE_ENV === "production",
-  path: REFRESH_TOKEN_PATH,
-  maxAge: REFRESH_TOKEN_MAX_AGE_SECONDS,
-};
+const refreshCookieOptions = makeRefreshCookieOptions(
+  NODE_ENV === "production",
+);
 
 export default class authController {
   static async login(

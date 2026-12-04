@@ -26,6 +26,16 @@ const errorResponseSchema = {
     type: "object",
     properties: errorType,
   },
+  502: {
+    description: "Dependência indisponível",
+    type: "object",
+    properties: errorType,
+  },
+  503: {
+    description: "Serviço temporariamente indisponível",
+    type: "object",
+    properties: errorType,
+  },
   500: {
     description: "Erro interno no servidor",
     type: "object",

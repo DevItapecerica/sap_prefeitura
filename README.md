@@ -1,5 +1,15 @@
 # SAP Prefeitura — API principal
 
+## Holerites de folha fechada
+
+Na consulta da folha fechada, cada bolsista pode receber seu holerite individual. `GET /frente-de-trabalho/relatorio/edital/:id/holerites/:bolsistaId?mes=AAAA-MM` devolve PDF; `POST /frente-de-trabalho/relatorio/edital/:id/holerites` com `{ "mes": "AAAA-MM" }` solicita ZIP assíncrono. Ambos exigem `gerar_relatorio_edital` e recusam folha aberta. A seleção usa somente o snapshot, inclusive para participantes encerrados, sem consultar faltas atuais. Novos fechamentos preservam descontos discriminados; os antigos mantêm o total com indicação de detalhamento não registrado. O CSV bancário permanece com nove colunas.
+
+O tipo `holerites` reutiliza fila, retenção e descarte de downloads. Cada pessoa terá um PDF com todas as linhas e pagadores preservados. Falhas individuais são registradas em `falhas.csv` seguro, inclusive quando nenhum PDF é gerado. Consulta, download e reprocessamento conservam suas permissões e exigem também `gerar_relatorio_edital` para holerites. A API PDF renderiza o documento, sem dados bancários. Plano e evidências: `codex/plans/peaad-holerites-folha-fechada.md`.
+
+## Espelho de ponto: dias futuros identificados
+
+Os espelhos de ponto do PEAAD, individuais e em lote, exibem todos os dias do mês. Datas após a emissão em Brasília ficam como **Dia futuro**, sem horário previsto, marcações ou apontamentos e fora dos totais. Cabeçalho, consultas de vínculos/faltas e observações indicam o corte de apuração, incluindo hoje. Meses passados mantêm o mês completo; mês futuro é recusado. Cada processamento de lote usa uma referência única para todos os bolsistas; uma nova tentativa captura nova referência. Folha de presença, pagamento, holerites e arquivos já gerados mantêm as regras atuais. Plano: `codex/plans/peaad-ajustes-relatorios-espelho-pagamento.md`.
+
 ## Comprovantes de entrega do PEAAD
 
 Os downloads `GET /frente-de-trabalho/estoque/entregas/:id/comprovante` e `GET /frente-de-trabalho/edital/:id/beneficios/entregas/:entregaId/comprovante` reutilizam as permissões de consulta dos históricos. O módulo `ft-comprovantes` segue rotas → controller → caso de uso → contratos, com repositório Sequelize e gateway HTTP em infraestrutura. Apenas a API PDF renderiza o arquivo, sob demanda, sem armazená-lo. O backend mascara o CPF antes do envio e não envia custos ou dados bancários. Falhas retornam `502 / PDF_SERVICE_UNAVAILABLE`, sem modificar a entrega. A reemissão usa itens históricos, identificação atual e situação de estorno. Plano: `codex/plans/peaad-comprovantes-entrega.md`.
@@ -311,7 +321,7 @@ curl http://localhost:3002/ready
 ```
 
 - Se `db` não ficar saudável, revise as quatro variáveis `DATABASE_*` e os logs do MariaDB.
-- Na API principal, se `/health` responder e `/ready` falhar, verifique as dependências. Na API PDF, `/ready` atualmente retorna estado estático.
+- Na API principal, se `/health` responder e `/ready` falhar, verifique as dependências. Na API PDF, `/ready` verifica templates e renderização sintética em memória.
 - Se o frontend não alcançar a API, confirme que o serviço Compose se chama `sap` e que o proxy recebe requisições sob `/api/`.
 - Se a API principal não iniciar, confirme migrations, `DATABASE_URL`, `SECRET_KEY`, `JWT_KEY` e as credenciais de bootstrap. `JWT_KEY` assina os tokens; `SECRET_KEY` protege os dados e deve ser uma chave independente. Os Composes recusam a configuração sem `JWT_KEY`.
 
@@ -434,3 +444,13 @@ Novo contrato: `POST /frente-de-trabalho/estoque/itens/cadastro-completo` recebe
 A listagem de itens acrescenta `tamanhos_ativos` e `saldo_total` dos tamanhos ativos do item; o histórico aceita `search` por nome ou CPF completo. Os endpoints anteriores permanecem compatíveis. Este ajuste não cria permissões, migrations ou seeds; as do módulo de estoque continuam necessárias na implantação. Nenhuma migration ou seed foi aplicada à base corrente.
 
 Plano e evidências: [codex/plans/peaad-estoque-ux-ui.md](codex/plans/peaad-estoque-ux-ui.md).
+
+## Correções operacionais e de sessão
+
+O [guia de bootstrap](docs/bootstrap-banco-novo.md) descreve as 46 migrations e 13 seeds existentes, a restrição de FT vazia e os limites da CI. Migrations/seeds não foram aplicadas ao banco corrente durante estas correções.
+
+Banco e cookie de refresh compartilham 30 minutos, renovados em cada refresh. Access token mantém 15 minutos. Logs de erro usam a rota normalizada; query strings não são registradas. Status operacionais 400–599 são preservados, inclusive 502/503; exceções inesperadas retornam 500 e mensagens 5xx permanecem genéricas.
+
+A prontidão verifica MariaDB e `/ready` da API PDF ao iniciar e a cada 30 segundos. Resultados são compartilhados por 30 segundos e deixam de ser válidos após 60 segundos; cada dependência tem limite de 2 segundos. O scrape de `app_ready` não executa probes. A instrumentação central de consultas registra sucesso, falha e duração, sem SQL/parâmetros nos labels. Os healthchecks consultam `/ready`; `/health` mede somente o processo.
+
+Evidências desta entrega e a limitação do bootstrap histórico: [validação operacional](docs/operational-corrections-validation.md).

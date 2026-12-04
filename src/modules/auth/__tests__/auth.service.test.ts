@@ -192,3 +192,44 @@ test("authService revoga sessao no logout", async () => {
     true,
   );
 });
+
+test("refresh cookie and persisted sessions share the sliding thirty-minute lifetime", async () => {
+  const { makeRefreshCookieOptions, REFRESH_TOKEN_MAX_AGE_SECONDS } =
+    await import("../session-policy.js");
+  assert.equal(REFRESH_TOKEN_MAX_AGE_SECONDS, 1800);
+  assert.deepEqual(makeRefreshCookieOptions(true), {
+    httpOnly: true,
+    sameSite: "lax",
+    secure: true,
+    path: "/api",
+    maxAge: 1800,
+  });
+  assert.equal(makeRefreshCookieOptions(false).secure, false);
+  const { service, userRepository, sessionRepository } =
+    await makeAuthService();
+  const user = new User(
+    "User",
+    "user@example.com",
+    null,
+    1,
+    1,
+    1,
+    false,
+    await bcrypt.hash("password", 4),
+  );
+  userRepository.users.set(1, user);
+  const before = Date.now();
+  const login = await service.login("user@example.com", "password");
+  const session = await sessionRepository.findActiveByTokenHash(
+    hashRefreshToken(login.refreshToken),
+  );
+  assert.ok(session);
+  assert.ok(session.expiresAt.getTime() >= before + 1800_000);
+  assert.ok(session.expiresAt.getTime() <= Date.now() + 1800_000);
+  sessionRepository.sessions.get(
+    hashRefreshToken(login.refreshToken),
+  )!.expiresAt = new Date(0);
+  await assert.rejects(service.refreshSession(login.refreshToken), {
+    statusCode: 401,
+  });
+});

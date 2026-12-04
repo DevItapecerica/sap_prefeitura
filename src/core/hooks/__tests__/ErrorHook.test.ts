@@ -221,3 +221,34 @@ test("falha ao publicar auditoria não substitui o erro HTTP original", async ()
     await app.close();
   }
 });
+
+test("ErrorHook preserves operational HTTP statuses and logs only normalized routes", async (t) => {
+  for (const status of [401, 403, 422, 500, 502, 503, 599, 399, 600, 502.5]) {
+    const app = Fastify({ logger: false });
+    const logs: unknown[] = [];
+    await app.register(ErrorHook);
+    app.addHook("onRequest", async (request) => {
+      t.mock.method(request.log, "error", (entry: unknown) => {
+        logs.push(entry);
+      });
+    });
+    app.get("/failure/:id", async () => {
+      throw new AppError("declared", status, "KNOWN_ERROR");
+    });
+    const response = await app.inject(
+      "/failure/42?cpf=12345678900&token=synthetic-secret",
+    );
+    const expected =
+      Number.isInteger(status) && status >= 400 && status <= 599 ? status : 500;
+    assert.equal(response.statusCode, expected);
+    assert.equal(response.json().code, "KNOWN_ERROR");
+    assert.equal(
+      response.json().message,
+      expected >= 500 ? "Erro interno" : "declared",
+    );
+    assert.equal((logs[0] as { route: string }).route, "/failure/:id");
+    assert.equal(JSON.stringify(logs).includes("12345678900"), false);
+    assert.equal(JSON.stringify(logs).includes("synthetic-secret"), false);
+    await app.close();
+  }
+});

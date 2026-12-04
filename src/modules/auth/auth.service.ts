@@ -10,8 +10,10 @@ import {
 } from "./types.js";
 import JwtServices from "./utils/jwt.service.js";
 
+import { REFRESH_TOKEN_MAX_AGE_SECONDS } from "./session-policy.js";
+
 const REFRESH_TOKEN_BYTES = 48;
-const REFRESH_TOKEN_TTL_MS = 30 * 60 * 1000;
+const REFRESH_TOKEN_TTL_MS = REFRESH_TOKEN_MAX_AGE_SECONDS * 1000;
 
 export default class authService {
   constructor(

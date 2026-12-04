@@ -148,3 +148,16 @@ export const recordAuditWorkerRun = (
   auditWorkerRuns.inc({ result: failed > 0 ? "partial" : "success" });
   auditBacklog.set(backlog);
 };
+
+let readinessProvider: (() => boolean) | undefined;
+export const setReadinessProvider = (provider: (() => boolean) | undefined) => {
+  readinessProvider = provider;
+};
+new Gauge({
+  name: "app_ready",
+  help: "Whether the service has a recent successful readiness check.",
+  registers: [metricsRegistry],
+  collect() {
+    this.set(readinessProvider?.() ? 1 : 0);
+  },
+});
