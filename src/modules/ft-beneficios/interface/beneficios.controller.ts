@@ -12,7 +12,11 @@ export type EditalParams = { id: string };
 export type ParticipationParams = EditalParams & { participacaoId: string };
 export type DeliveryParams = EditalParams & { entregaId: string };
 export type BenefitParams = EditalParams & { beneficioId: string };
-export type DeliveryBody = { operacao_id: string; beneficio_ids: string[]; versao?: string };
+export type DeliveryBody = {
+  operacao_id: string;
+  beneficio_ids: string[];
+  versao?: string;
+};
 export type ReverseBody = { operacao_id: string; motivo: string };
 export interface BeneficiosUseCases {
   preview: Pick<ConsultarBeneficiosParticipacaoUseCase, "execute">;
@@ -72,13 +76,91 @@ export class BeneficiosController {
       .header("Content-Disposition", "attachment; filename=beneficios.csv")
       .send(csv);
   };
-  prices = (r: FastifyRequest<{ Params: BenefitParams; Querystring: BenefitQuery }>) => this.useCases.control!.prices(r.params.id, r.params.beneficioId, r.query);
-  movements = (r: FastifyRequest<{ Params: BenefitParams; Querystring: BenefitQuery }>) => this.useCases.control!.movements(r.params.id, r.params.beneficioId, r.query);
-  stockSummary = (r: FastifyRequest<{ Params: EditalParams }>) => this.useCases.control!.stockSummary(r.params.id);
-  price = (r: FastifyRequest<{ Params: BenefitParams; Body: unknown }>) => this.useCases.control!.price(r.params.id, r.params.beneficioId, r.body as any, { id: r.user.id, requestId: r.id });
-  entry = (r: FastifyRequest<{ Params: BenefitParams; Body: unknown }>) => this.useCases.control!.entry(r.params.id, r.params.beneficioId, r.body as any, { id: r.user.id, requestId: r.id });
-  adjustment = (r: FastifyRequest<{ Params: BenefitParams; Body: unknown }>) => this.useCases.control!.adjustment(r.params.id, r.params.beneficioId, r.body as any, { id: r.user.id, requestId: r.id });
-  mode = (r: FastifyRequest<{ Params: BenefitParams; Body: unknown }>) => this.useCases.control!.mode(r.params.id, r.params.beneficioId, r.body as any, { id: r.user.id, requestId: r.id });
-  financial = (r: FastifyRequest<{ Params: EditalParams; Querystring: BenefitQuery }>) => this.useCases.financial!.execute(r.params.id, r.query);
-  financialCsv = async (r: FastifyRequest<{ Params: EditalParams; Querystring: BenefitQuery }>, reply: FastifyReply) => reply.type("text/csv; charset=utf-8").header("Content-Disposition", "attachment; filename=beneficios-financeiro.csv").send(await this.useCases.financial!.csv(r.params.id, r.query));
+  prices = (
+    r: FastifyRequest<{ Params: BenefitParams; Querystring: BenefitQuery }>,
+  ) =>
+    this.useCases.control!.prices(r.params.id, r.params.beneficioId, r.query);
+  movements = (
+    r: FastifyRequest<{ Params: BenefitParams; Querystring: BenefitQuery }>,
+  ) =>
+    this.useCases.control!.movements(
+      r.params.id,
+      r.params.beneficioId,
+      r.query,
+    );
+  stockSummary = (r: FastifyRequest<{ Params: EditalParams }>) =>
+    this.useCases.control!.stockSummary(r.params.id);
+  catalog = (
+    r: FastifyRequest<{ Params: EditalParams; Querystring: BenefitQuery }>,
+  ) => this.useCases.control!.catalog(r.params.id, r.query);
+  purchases = (
+    r: FastifyRequest<{ Params: BenefitParams; Querystring: BenefitQuery }>,
+  ) =>
+    this.useCases.control!.purchases(
+      r.params.id,
+      r.params.beneficioId,
+      r.query,
+    );
+  purchase = (r: FastifyRequest<{ Params: BenefitParams; Body: unknown }>) =>
+    this.useCases.control!.purchase(
+      r.params.id,
+      r.params.beneficioId,
+      r.body as any,
+      { id: r.user.id, requestId: r.id },
+    );
+  returnPurchase = (
+    r: FastifyRequest<{
+      Params: BenefitParams & { compraId: string };
+      Body: unknown;
+    }>,
+  ) =>
+    this.useCases.control!.returnPurchase(
+      r.params.id,
+      r.params.beneficioId,
+      r.params.compraId,
+      r.body as any,
+      { id: r.user.id, requestId: r.id },
+    );
+  price = (r: FastifyRequest<{ Params: BenefitParams; Body: unknown }>) =>
+    this.useCases.control!.price(
+      r.params.id,
+      r.params.beneficioId,
+      r.body as any,
+      { id: r.user.id, requestId: r.id },
+    );
+  entry = (r: FastifyRequest<{ Params: BenefitParams; Body: unknown }>) =>
+    this.useCases.control!.entry(
+      r.params.id,
+      r.params.beneficioId,
+      r.body as any,
+      { id: r.user.id, requestId: r.id },
+    );
+  adjustment = (r: FastifyRequest<{ Params: BenefitParams; Body: unknown }>) =>
+    this.useCases.control!.adjustment(
+      r.params.id,
+      r.params.beneficioId,
+      r.body as any,
+      { id: r.user.id, requestId: r.id },
+    );
+  mode = (r: FastifyRequest<{ Params: BenefitParams; Body: unknown }>) =>
+    this.useCases.control!.mode(
+      r.params.id,
+      r.params.beneficioId,
+      r.body as any,
+      { id: r.user.id, requestId: r.id },
+    );
+  financial = (
+    r: FastifyRequest<{ Params: EditalParams; Querystring: BenefitQuery }>,
+  ) => this.useCases.financial!.execute(r.params.id, r.query);
+  financialCsv = async (
+    r: FastifyRequest<{ Params: EditalParams; Querystring: BenefitQuery }>,
+    reply: FastifyReply,
+  ) =>
+    reply
+      .type("text/csv; charset=utf-8")
+      .header(
+        "Content-Disposition",
+        "attachment; filename=beneficios-financeiro.csv",
+      )
+      .send(await this.useCases.financial!.csv(r.params.id, r.query));
 }

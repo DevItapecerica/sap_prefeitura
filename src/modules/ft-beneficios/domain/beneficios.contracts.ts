@@ -40,14 +40,31 @@ export interface BenefitDelivery {
   itens: Benefit[];
 }
 export interface BenefitPriceHistory {
-  id: string; beneficio_id: string; valor_anterior_centavos: number | null;
-  valor_novo_centavos: number | null; justificativa: string; autor_id: string;
-  responsavel?: string; alterado_em: string;
+  id: string;
+  beneficio_id: string;
+  valor_anterior_centavos: number | null;
+  valor_novo_centavos: number | null;
+  justificativa: string;
+  autor_id: string;
+  responsavel?: string;
+  alterado_em: string;
 }
 export interface BenefitMovement {
-  id: string; beneficio_id: string; entrega_id: string | null; tipo: string;
-  delta: number | null; saldo_apos: number | null; autor_id: string;
-  responsavel?: string; data: string; motivo: string | null;
+  id: string;
+  beneficio_id: string;
+  entrega_id: string | null;
+  tipo: string;
+  delta: number | null;
+  saldo_apos: number | null;
+  autor_id: string;
+  responsavel?: string;
+  data: string;
+  motivo: string | null;
+  movimento_origem_id?: string | null;
+  valor_centavos?: number | null;
+  valor_unitario?: number | null;
+  quantidade_devolvida?: number;
+  quantidade_disponivel_devolucao?: number;
 }
 export type BenefitParticipation = Participation & { pessoa_id: string };
 /** CPF is encrypted until the application mapper produces the public DTO. */
@@ -79,8 +96,21 @@ export interface BenefitReader {
   ): Promise<BenefitParticipationContext | null>;
   benefits(editalId: string): Promise<Benefit[]>;
   benefit(editalId: string, benefitId: string): Promise<Benefit | null>;
-  prices(editalId: string, benefitId: string, query: BenefitQuery): Promise<Page<BenefitPriceHistory>>;
-  movements(editalId: string, benefitId: string, query: BenefitQuery): Promise<Page<BenefitMovement>>;
+  prices(
+    editalId: string,
+    benefitId: string,
+    query: BenefitQuery,
+  ): Promise<Page<BenefitPriceHistory>>;
+  movements(
+    editalId: string,
+    benefitId: string,
+    query: BenefitQuery,
+  ): Promise<Page<BenefitMovement>>;
+  purchases(
+    editalId: string,
+    benefitId: string,
+    query: BenefitQuery,
+  ): Promise<Page<BenefitMovement>>;
   currentDeliveries(
     editalId: string,
     personId: string,
@@ -104,8 +134,24 @@ export interface BenefitTransaction extends BenefitReader {
   ): Promise<BenefitParticipationContext | null>;
   lockBenefit(editalId: string, benefitId: string): Promise<Benefit | null>;
   updateBenefit(benefitId: string, values: Partial<Benefit>): Promise<Benefit>;
-  createPrice(row: Omit<BenefitPriceHistory, "id" | "responsavel">): Promise<void>;
-  createMovement(row: Omit<BenefitMovement, "id" | "responsavel">): Promise<void>;
+  createPrice(
+    row: Omit<BenefitPriceHistory, "id" | "responsavel">,
+  ): Promise<void>;
+  createMovement(
+    row: Omit<
+      BenefitMovement,
+      | "id"
+      | "responsavel"
+      | "valor_unitario"
+      | "quantidade_devolvida"
+      | "quantidade_disponivel_devolucao"
+    >,
+  ): Promise<BenefitMovement>;
+  lockMovement(
+    benefitId: string,
+    movementId: string,
+  ): Promise<BenefitMovement | null>;
+  returnedQuantity(movementId: string): Promise<number>;
   delivery(
     editalId: string,
     deliveryId: string,

@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { beneficiosTestClient } from "./__tests__/beneficios-test-client.js";
 import type {
   BenefitReportSource,
+  BenefitMovement,
   BenefitTransaction,
   BenefitUnitOfWork,
 } from "../domain/beneficios.contracts.js";
@@ -60,7 +61,7 @@ export function benefitFixture() {
     { assinatura: string; resultado: string }
   >();
   const audits: unknown[] = [];
-  const movements: unknown[] = [];
+  const movements: BenefitMovement[] = [];
   let failAudit = false,
     next = 0;
   const ports: BenefitTransaction = {
@@ -85,8 +86,10 @@ export function benefitFixture() {
         : null;
     },
     benefits: async () => source.beneficios,
-    benefit: async (_edital, id) => source.beneficios.find((row) => row.id === id) || null,
-    lockBenefit: async (_edital, id) => source.beneficios.find((row) => row.id === id) || null,
+    benefit: async (_edital, id) =>
+      source.beneficios.find((row) => row.id === id) || null,
+    lockBenefit: async (_edital, id) =>
+      source.beneficios.find((row) => row.id === id) || null,
     updateBenefit: async (id, values) => {
       const row = source.beneficios.find((value) => value.id === id)!;
       Object.assign(row, values);
@@ -94,8 +97,32 @@ export function benefitFixture() {
     },
     prices: async () => ({ rows: [], count: 0 }),
     movements: async () => ({ rows: [], count: 0 }),
+    purchases: async () => ({
+      rows: movements.filter((row) => row.tipo === "entrada"),
+      count: movements.filter((row) => row.tipo === "entrada").length,
+    }),
     createPrice: async () => {},
-    createMovement: async (row) => { movements.push(row); },
+    createMovement: async (row) => {
+      const movement = {
+        id: "movement-" + (movements.length + 1),
+        responsavel: "Operador",
+        ...row,
+      } as BenefitMovement;
+      movements.push(movement);
+      return movement;
+    },
+    lockMovement: async (benefitId, movementId) =>
+      movements.find(
+        (row) => row.id === movementId && row.beneficio_id === benefitId,
+      ) || null,
+    returnedQuantity: async (movementId) =>
+      movements
+        .filter(
+          (row) =>
+            row.movimento_origem_id === movementId &&
+            row.tipo === "devolucao_compra",
+        )
+        .reduce((total, row) => total + Math.abs(Number(row.delta || 0)), 0),
     currentDeliveries: async (_edital, person, month) =>
       source.entregas.filter(
         (row) =>
@@ -210,6 +237,93 @@ test("stock dashboard summary separates current finite, unlimited and unknown-va
     sem_valor: 1,
   });
 });
+test("benefit purchases update price atomically and allow audited partial returns after closing", async () => {
+  const f = benefitFixture();
+  Object.assign(f.source().beneficios[0], {
+    valor_centavos: 1000,
+    valor_unitario: 10,
+    estoque_ilimitado: false,
+    saldo: 2,
+  });
+  const useCase = new GerenciarBeneficiosUseCase(
+    f.unit,
+    new BeneficiosMapper({
+      encrypt: async (value) => value,
+      decrypt: async (value) => value,
+    }),
+    () => now,
+  );
+  const purchase = await useCase.purchase(
+    "edital",
+    "b1",
+    {
+      operacao_id: "purchase",
+      quantidade: 5,
+      valor_unitario: 12.5,
+      justificativa: "Novo valor da compra",
+    },
+    actor,
+  );
+  assert.equal(purchase.beneficio.saldo, 7);
+  assert.equal(purchase.beneficio.valor_centavos, 1250);
+  assert.equal(purchase.movimento.valor_centavos, 1250);
+  assert.equal(purchase.movimento.tipo, "entrada");
+
+  f.source().edital.fase = "encerrado";
+  await assert.rejects(
+    useCase.purchase(
+      "edital",
+      "b1",
+      { operacao_id: "blocked", quantidade: 1 },
+      actor,
+    ),
+    /encerrado/,
+  );
+  const returned = await useCase.returnPurchase(
+    "edital",
+    "b1",
+    purchase.movimento.id,
+    {
+      operacao_id: "return",
+      quantidade: 2,
+      justificativa: "Compra registrada em excesso",
+    },
+    actor,
+  );
+  assert.equal(returned.beneficio.saldo, 5);
+  assert.equal(returned.quantidade_disponivel_devolucao, 3);
+  assert.equal(returned.movimento.movimento_origem_id, purchase.movimento.id);
+  assert.equal(
+    (
+      await useCase.returnPurchase(
+        "edital",
+        "b1",
+        purchase.movimento.id,
+        {
+          operacao_id: "return",
+          quantidade: 2,
+          justificativa: "Compra registrada em excesso",
+        },
+        actor,
+      )
+    ).beneficio.saldo,
+    5,
+  );
+  await assert.rejects(
+    useCase.returnPurchase(
+      "edital",
+      "b1",
+      purchase.movimento.id,
+      {
+        operacao_id: "too-much",
+        quantidade: 4,
+        justificativa: "Quantidade incorreta",
+      },
+      actor,
+    ),
+    /saldo ainda devolv/,
+  );
+});
 test("finite stock is consumed, snapshotted and restored without changing the delivery price", async () => {
   const f = benefitFixture();
   Object.assign(f.source().beneficios[0], {
@@ -222,7 +336,11 @@ test("finite stock is consumed, snapshotted and restored without changing the de
   const delivery = await f.service.deliver(
     "edital",
     "p1",
-    { operacao_id: "stock-delivery", beneficio_ids: ["b1"], versao: preview.versao },
+    {
+      operacao_id: "stock-delivery",
+      beneficio_ids: ["b1"],
+      versao: preview.versao,
+    },
     actor,
   );
   assert.equal(f.source().beneficios[0].saldo, 0);
@@ -232,7 +350,12 @@ test("finite stock is consumed, snapshotted and restored without changing the de
 
   f.source().beneficios[0].valor_centavos = 2000;
   f.source().beneficios[0].valor_unitario = 20;
-  await f.service.reverse("edital", delivery.id, { operacao_id: "stock-reverse", motivo: "Entrega indevida" }, actor);
+  await f.service.reverse(
+    "edital",
+    delivery.id,
+    { operacao_id: "stock-reverse", motivo: "Entrega indevida" },
+    actor,
+  );
   assert.equal(f.source().beneficios[0].saldo, 1);
   assert.equal(delivery.itens[0].valor_centavos, 1250);
   assert.equal(f.movements.length, 2);
@@ -384,8 +507,20 @@ test("monthly report includes ended participants, deduplicates returns, filters 
   assert.equal(report.rows.length, 1);
   assert.deepEqual(report.totais, { previstos: 2, retirados: 1, pendentes: 1 });
   assert.deepEqual(report.por_beneficio, [
-    { beneficio_id: "b1", beneficio: "Cesta", previstos: 1, retirados: 1, pendentes: 0 },
-    { beneficio_id: "b2", beneficio: "Transporte", previstos: 1, retirados: 0, pendentes: 1 },
+    {
+      beneficio_id: "b1",
+      beneficio: "Cesta",
+      previstos: 1,
+      retirados: 1,
+      pendentes: 0,
+    },
+    {
+      beneficio_id: "b2",
+      beneficio: "Transporte",
+      previstos: 1,
+      retirados: 0,
+      pendentes: 1,
+    },
   ]);
   assert.equal(
     (

@@ -26,8 +26,8 @@ test("benefit HTTP guards, strict bodies and independent read/report/write permi
       pessoa: { id, nome: "Pessoa", cpf: "00100200304" },
       participacao_id: id,
       permitir_encerrados: false,
-          impedimento: null,
-          versao: "a".repeat(64),
+      impedimento: null,
+      versao: "a".repeat(64),
       beneficios: [],
     }),
     deliver: async () => {
@@ -56,6 +56,33 @@ test("benefit HTTP guards, strict bodies and independent read/report/write permi
       reverse: { execute: service.reverse },
       report: { execute: service.report },
       csv: { execute: service.csv },
+      control: {
+        catalog: async () => ({
+          rows: [],
+          count: 0,
+          catalogo_bloqueado: true,
+          edital_encerrado: false,
+        }),
+        purchases: async () => ({ rows: [], count: 0 }),
+        purchase: async () => ({
+          beneficio: {
+            id,
+            nome: "Auxílio",
+            saldo: 2,
+            estoque_ilimitado: false,
+          },
+          movimento: { id, tipo: "entrada", delta: 2 },
+        }),
+        returnPurchase: async () => ({
+          beneficio: {
+            id,
+            nome: "Auxílio",
+            saldo: 1,
+            estoque_ilimitado: false,
+          },
+          movimento: { id, tipo: "devolucao_compra", delta: -1 },
+        }),
+      } as any,
     }),
   });
   try {
@@ -71,7 +98,11 @@ test("benefit HTTP guards, strict bodies and independent read/report/write permi
         await app.inject({
           method: "POST",
           url: `/edital/${id}/participacoes/${id}/beneficios/entregas`,
-          payload: { operacao_id: id, beneficio_ids: [id], versao: "a".repeat(64) },
+          payload: {
+            operacao_id: id,
+            beneficio_ids: [id],
+            versao: "a".repeat(64),
+          },
         })
       ).statusCode,
       403,
@@ -87,7 +118,12 @@ test("benefit HTTP guards, strict bodies and independent read/report/write permi
           await app.inject({
             method: "POST",
             url: `/edital/${id}/participacoes/${id}/beneficios/entregas`,
-            payload: { operacao_id: id, beneficio_ids: [id], versao: "a".repeat(64), ...extra },
+            payload: {
+              operacao_id: id,
+              beneficio_ids: [id],
+              versao: "a".repeat(64),
+              ...extra,
+            },
           })
         ).statusCode,
         400,
@@ -97,7 +133,11 @@ test("benefit HTTP guards, strict bodies and independent read/report/write permi
         await app.inject({
           method: "POST",
           url: `/edital/${id}/participacoes/${id}/beneficios/entregas`,
-          payload: { operacao_id: id, beneficio_ids: 1, versao: "a".repeat(64) },
+          payload: {
+            operacao_id: id,
+            beneficio_ids: 1,
+            versao: "a".repeat(64),
+          },
         })
       ).statusCode,
       400,
@@ -107,7 +147,11 @@ test("benefit HTTP guards, strict bodies and independent read/report/write permi
         await app.inject({
           method: "POST",
           url: `/edital/${id}/participacoes/${id}/beneficios/entregas`,
-          payload: { operacao_id: id, beneficio_ids: [id], versao: "a".repeat(64) },
+          payload: {
+            operacao_id: id,
+            beneficio_ids: [id],
+            versao: "a".repeat(64),
+          },
         })
       ).statusCode,
       409,
@@ -146,6 +190,46 @@ test("benefit HTTP guards, strict bodies and independent read/report/write permi
         })
       ).statusCode,
       409,
+    );
+    assert.equal(
+      (await app.inject(`/edital/${id}/beneficios/estoque`)).statusCode,
+      200,
+    );
+    assert.ok(actions.includes("consultar_estoque_beneficios"));
+    assert.equal(
+      (await app.inject(`/edital/${id}/beneficios/${id}/compras`)).statusCode,
+      200,
+    );
+    forbidden = "estornar_entrada_estoque_beneficios";
+    assert.equal(
+      (
+        await app.inject({
+          method: "POST",
+          url: `/edital/${id}/beneficios/${id}/estoque/compras/${id}/devolucoes`,
+          payload: {
+            operacao_id: id,
+            quantidade: 1,
+            justificativa: "Compra incorreta",
+          },
+        })
+      ).statusCode,
+      403,
+    );
+    forbidden = "";
+    assert.equal(
+      (
+        await app.inject({
+          method: "POST",
+          url: `/edital/${id}/beneficios/${id}/estoque/compras`,
+          payload: {
+            operacao_id: id,
+            quantidade: 2,
+            valor_unitario: 12.5,
+            justificativa: "Nova compra",
+          },
+        })
+      ).statusCode,
+      200,
     );
   } finally {
     AuthMiddleware.verifyJWT = original;

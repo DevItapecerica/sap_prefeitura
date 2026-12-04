@@ -132,8 +132,12 @@ export class SequelizeBeneficiosRepository implements BenefitTransaction {
         nome: item.nome,
         descricao: item.descricao,
         quantidade: Number(item.quantidade || 1),
-        valor_centavos: item.valor_centavos == null ? null : Number(item.valor_centavos),
-        valor_unitario: item.valor_centavos == null ? null : Number(item.valor_centavos) / 100,
+        valor_centavos:
+          item.valor_centavos == null ? null : Number(item.valor_centavos),
+        valor_unitario:
+          item.valor_centavos == null
+            ? null
+            : Number(item.valor_centavos) / 100,
         estoque_controlado: Boolean(item.estoque_controlado),
       })),
     };
@@ -183,7 +187,14 @@ export class SequelizeBeneficiosRepository implements BenefitTransaction {
   async benefits(editalId: string): Promise<Benefit[]> {
     const rows: Model[] = await this.database.FtEditalBeneficio.findAll({
       where: { edital_id: editalId },
-      attributes: ["id", "nome", "descricao", "valor_centavos", "estoque_ilimitado", "saldo"],
+      attributes: [
+        "id",
+        "nome",
+        "descricao",
+        "valor_centavos",
+        "estoque_ilimitado",
+        "saldo",
+      ],
       order: [
         ["nome", "ASC"],
         ["id", "ASC"],
@@ -194,40 +205,178 @@ export class SequelizeBeneficiosRepository implements BenefitTransaction {
   }
   private toBenefit(row: Model): Benefit {
     const value = row.get({ plain: true }) as any;
-    return { ...value, valor_centavos: value.valor_centavos == null ? null : Number(value.valor_centavos), valor_unitario: value.valor_centavos == null ? null : Number(value.valor_centavos) / 100, estoque_ilimitado: Boolean(value.estoque_ilimitado), saldo: Number(value.saldo || 0) };
+    return {
+      ...value,
+      valor_centavos:
+        value.valor_centavos == null ? null : Number(value.valor_centavos),
+      valor_unitario:
+        value.valor_centavos == null
+          ? null
+          : Number(value.valor_centavos) / 100,
+      estoque_ilimitado: Boolean(value.estoque_ilimitado),
+      saldo: Number(value.saldo || 0),
+    };
   }
   async benefit(editalId: string, benefitId: string) {
-    const row = await this.database.FtEditalBeneficio.findOne({ where: { id: benefitId, edital_id: editalId }, ...this.scope() });
+    const row = await this.database.FtEditalBeneficio.findOne({
+      where: { id: benefitId, edital_id: editalId },
+      ...this.scope(),
+    });
     return row ? this.toBenefit(row) : null;
   }
   async lockBenefit(editalId: string, benefitId: string) {
-    const row = await this.database.FtEditalBeneficio.findOne({ where: { id: benefitId, edital_id: editalId }, ...this.lock() });
+    const row = await this.database.FtEditalBeneficio.findOne({
+      where: { id: benefitId, edital_id: editalId },
+      ...this.lock(),
+    });
     return row ? this.toBenefit(row) : null;
   }
   async updateBenefit(benefitId: string, values: Partial<Benefit>) {
-    const row = await this.database.FtEditalBeneficio.findByPk(benefitId, this.lock());
-    if (!row) throw new BenefitRuleError("BENEFIT_NOT_FOUND", "Benefício não encontrado neste edital.");
+    const row = await this.database.FtEditalBeneficio.findByPk(
+      benefitId,
+      this.lock(),
+    );
+    if (!row)
+      throw new BenefitRuleError(
+        "BENEFIT_NOT_FOUND",
+        "Benefício não encontrado neste edital.",
+      );
     const data: any = { ...values };
     delete data.valor_unitario;
     await row.update(data, this.scope());
     return this.toBenefit(row);
   }
   async prices(editalId: string, benefitId: string, query: BenefitQuery) {
-    if (!(await this.benefit(editalId, benefitId))) return { rows: [], count: 0 };
+    if (!(await this.benefit(editalId, benefitId)))
+      return { rows: [], count: 0 };
     const limit = Math.min(50, Math.max(1, Number(query.limit) || 20));
-    const result = await this.database.FtBeneficioPreco.findAndCountAll({ where: { beneficio_id: benefitId }, limit, offset: Math.max(0, Number(query.page) || 0) * limit, order: [["alterado_em", "DESC"], ["id", "DESC"]], ...this.scope() });
-    const rows = await Promise.all(result.rows.map(async (row: Model) => { const value = row.get({ plain: true }) as any; return { ...value, alterado_em: new Date(value.alterado_em).toISOString(), responsavel: await this.actorName(value.autor_id) } as BenefitPriceHistory; }));
+    const result = await this.database.FtBeneficioPreco.findAndCountAll({
+      where: { beneficio_id: benefitId },
+      limit,
+      offset: Math.max(0, Number(query.page) || 0) * limit,
+      order: [
+        ["alterado_em", "DESC"],
+        ["id", "DESC"],
+      ],
+      ...this.scope(),
+    });
+    const rows = await Promise.all(
+      result.rows.map(async (row: Model) => {
+        const value = row.get({ plain: true }) as any;
+        return {
+          ...value,
+          alterado_em: new Date(value.alterado_em).toISOString(),
+          responsavel: await this.actorName(value.autor_id),
+        } as BenefitPriceHistory;
+      }),
+    );
     return { rows, count: result.count };
   }
   async movements(editalId: string, benefitId: string, query: BenefitQuery) {
-    if (!(await this.benefit(editalId, benefitId))) return { rows: [], count: 0 };
+    if (!(await this.benefit(editalId, benefitId)))
+      return { rows: [], count: 0 };
     const limit = Math.min(50, Math.max(1, Number(query.limit) || 20));
-    const result = await this.database.FtBeneficioMovimento.findAndCountAll({ where: { beneficio_id: benefitId }, limit, offset: Math.max(0, Number(query.page) || 0) * limit, order: [["data", "DESC"], ["id", "DESC"]], ...this.scope() });
-    const rows = await Promise.all(result.rows.map(async (row: Model) => { const value = row.get({ plain: true }) as any; return { ...value, data: new Date(value.data).toISOString(), responsavel: await this.actorName(value.autor_id) } as BenefitMovement; }));
+    const result = await this.database.FtBeneficioMovimento.findAndCountAll({
+      where: { beneficio_id: benefitId },
+      limit,
+      offset: Math.max(0, Number(query.page) || 0) * limit,
+      order: [
+        ["data", "DESC"],
+        ["id", "DESC"],
+      ],
+      ...this.scope(),
+    });
+    const rows = await Promise.all(
+      result.rows.map((row: Model) => this.toMovement(row)),
+    );
     return { rows, count: result.count };
   }
-  async createPrice(row: Omit<BenefitPriceHistory, "id" | "responsavel">) { await this.database.FtBeneficioPreco.create({ ...row, alterado_em: new Date(row.alterado_em) }, this.scope()); }
-  async createMovement(row: Omit<BenefitMovement, "id" | "responsavel">) { await this.database.FtBeneficioMovimento.create({ ...row, data: new Date(row.data) }, this.scope()); }
+  private async toMovement(row: Model): Promise<BenefitMovement> {
+    const value = row.get({ plain: true }) as any;
+    const cents =
+      value.valor_centavos == null ? null : Number(value.valor_centavos);
+    return {
+      ...value,
+      delta: value.delta == null ? null : Number(value.delta),
+      saldo_apos: value.saldo_apos == null ? null : Number(value.saldo_apos),
+      valor_centavos: cents,
+      valor_unitario: cents == null ? null : cents / 100,
+      data: new Date(value.data).toISOString(),
+      responsavel: await this.actorName(value.autor_id),
+    } as BenefitMovement;
+  }
+  async purchases(editalId: string, benefitId: string, query: BenefitQuery) {
+    if (!(await this.benefit(editalId, benefitId)))
+      return { rows: [], count: 0 };
+    const limit = Math.min(50, Math.max(1, Number(query.limit) || 20));
+    const result = await this.database.FtBeneficioMovimento.findAndCountAll({
+      where: { beneficio_id: benefitId, tipo: "entrada" },
+      limit,
+      offset: Math.max(0, Number(query.page) || 0) * limit,
+      order: [
+        ["data", "DESC"],
+        ["id", "DESC"],
+      ],
+      ...this.scope(),
+    });
+    const rows = await Promise.all(
+      result.rows.map(async (model: Model) => {
+        const row = await this.toMovement(model);
+        const returned = await this.returnedQuantity(row.id);
+        return {
+          ...row,
+          quantidade_devolvida: returned,
+          quantidade_disponivel_devolucao: Math.max(
+            0,
+            Number(row.delta || 0) - returned,
+          ),
+        };
+      }),
+    );
+    return { rows, count: result.count };
+  }
+  async lockMovement(benefitId: string, movementId: string) {
+    const row = await this.database.FtBeneficioMovimento.findOne({
+      where: { id: movementId, beneficio_id: benefitId },
+      ...this.lock(),
+    });
+    return row ? this.toMovement(row) : null;
+  }
+  async returnedQuantity(movementId: string) {
+    const rows = await this.database.FtBeneficioMovimento.findAll({
+      where: { movimento_origem_id: movementId, tipo: "devolucao_compra" },
+      attributes: ["delta"],
+      ...this.scope(),
+    });
+    return rows.reduce(
+      (total: number, row: Model) =>
+        total + Math.abs(Number(row.get("delta") || 0)),
+      0,
+    );
+  }
+  async createPrice(row: Omit<BenefitPriceHistory, "id" | "responsavel">) {
+    await this.database.FtBeneficioPreco.create(
+      { ...row, alterado_em: new Date(row.alterado_em) },
+      this.scope(),
+    );
+  }
+  async createMovement(
+    row: Omit<
+      BenefitMovement,
+      | "id"
+      | "responsavel"
+      | "valor_unitario"
+      | "quantidade_devolvida"
+      | "quantidade_disponivel_devolucao"
+    >,
+  ) {
+    return this.toMovement(
+      await this.database.FtBeneficioMovimento.create(
+        { ...row, data: new Date(row.data) },
+        this.scope(),
+      ),
+    );
+  }
   async currentDeliveries(editalId: string, personId: string, month: string) {
     const rows = await this.deliveries.findAll({
       where: {
