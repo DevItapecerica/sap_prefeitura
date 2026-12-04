@@ -58,6 +58,7 @@ export function benefitFixture() {
     { assinatura: string; resultado: string }
   >();
   const audits: unknown[] = [];
+  const movements: unknown[] = [];
   let failAudit = false,
     next = 0;
   const ports: BenefitTransaction = {
@@ -82,6 +83,17 @@ export function benefitFixture() {
         : null;
     },
     benefits: async () => source.beneficios,
+    benefit: async (_edital, id) => source.beneficios.find((row) => row.id === id) || null,
+    lockBenefit: async (_edital, id) => source.beneficios.find((row) => row.id === id) || null,
+    updateBenefit: async (id, values) => {
+      const row = source.beneficios.find((value) => value.id === id)!;
+      Object.assign(row, values);
+      return row;
+    },
+    prices: async () => ({ rows: [], count: 0 }),
+    movements: async () => ({ rows: [], count: 0 }),
+    createPrice: async () => {},
+    createMovement: async (row) => { movements.push(row); },
     currentDeliveries: async (_edital, person, month) =>
       source.entregas.filter(
         (row) =>
@@ -155,15 +167,44 @@ export function benefitFixture() {
       { encrypt: async (value) => value, decrypt: async (value) => value },
       () => now,
     ),
+    unit,
     source: () => source,
     operations,
     audits,
+    movements,
     setFailAudit: () => {
       failAudit = true;
     },
   };
 }
 const actor = { id: 1, requestId: "request" };
+test("finite stock is consumed, snapshotted and restored without changing the delivery price", async () => {
+  const f = benefitFixture();
+  Object.assign(f.source().beneficios[0], {
+    valor_centavos: 1250,
+    valor_unitario: 12.5,
+    estoque_ilimitado: false,
+    saldo: 1,
+  });
+  const preview = await f.service.preview("edital", "p1");
+  const delivery = await f.service.deliver(
+    "edital",
+    "p1",
+    { operacao_id: "stock-delivery", beneficio_ids: ["b1"], versao: preview.versao },
+    actor,
+  );
+  assert.equal(f.source().beneficios[0].saldo, 0);
+  assert.equal(delivery.itens[0].valor_centavos, 1250);
+  assert.equal(delivery.itens[0].estoque_controlado, true);
+  assert.equal(f.movements.length, 1);
+
+  f.source().beneficios[0].valor_centavos = 2000;
+  f.source().beneficios[0].valor_unitario = 20;
+  await f.service.reverse("edital", delivery.id, { operacao_id: "stock-reverse", motivo: "Entrega indevida" }, actor);
+  assert.equal(f.source().beneficios[0].saldo, 1);
+  assert.equal(delivery.itens[0].valor_centavos, 1250);
+  assert.equal(f.movements.length, 2);
+});
 test("partial delivery, idempotency, person-level duplicate prevention on return and atomic selection", async () => {
   const f = benefitFixture(),
     first = await f.service.deliver(

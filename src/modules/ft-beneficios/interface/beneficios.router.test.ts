@@ -26,7 +26,8 @@ test("benefit HTTP guards, strict bodies and independent read/report/write permi
       pessoa: { id, nome: "Pessoa", cpf: "00100200304" },
       participacao_id: id,
       permitir_encerrados: false,
-      impedimento: null,
+          impedimento: null,
+          versao: "a".repeat(64),
       beneficios: [],
     }),
     deliver: async () => {
@@ -69,7 +70,7 @@ test("benefit HTTP guards, strict bodies and independent read/report/write permi
         await app.inject({
           method: "POST",
           url: `/edital/${id}/participacoes/${id}/beneficios/entregas`,
-          payload: { operacao_id: id, beneficio_ids: [id] },
+          payload: { operacao_id: id, beneficio_ids: [id], versao: "a".repeat(64) },
         })
       ).statusCode,
       403,
@@ -85,7 +86,7 @@ test("benefit HTTP guards, strict bodies and independent read/report/write permi
           await app.inject({
             method: "POST",
             url: `/edital/${id}/participacoes/${id}/beneficios/entregas`,
-            payload: { operacao_id: id, beneficio_ids: [id], ...extra },
+            payload: { operacao_id: id, beneficio_ids: [id], versao: "a".repeat(64), ...extra },
           })
         ).statusCode,
         400,
@@ -95,7 +96,7 @@ test("benefit HTTP guards, strict bodies and independent read/report/write permi
         await app.inject({
           method: "POST",
           url: `/edital/${id}/participacoes/${id}/beneficios/entregas`,
-          payload: { operacao_id: id, beneficio_ids: 1 },
+          payload: { operacao_id: id, beneficio_ids: 1, versao: "a".repeat(64) },
         })
       ).statusCode,
       400,
@@ -105,7 +106,7 @@ test("benefit HTTP guards, strict bodies and independent read/report/write permi
         await app.inject({
           method: "POST",
           url: `/edital/${id}/participacoes/${id}/beneficios/entregas`,
-          payload: { operacao_id: id, beneficio_ids: [id] },
+          payload: { operacao_id: id, beneficio_ids: [id], versao: "a".repeat(64) },
         })
       ).statusCode,
       409,

@@ -295,6 +295,13 @@ export class EditalWorkflowService {
     try {
       await this.edital(id);
       const result = await this.unit.read.configs(id, kind, query);
+      if (kind === "beneficios")
+        for (const row of result.rows) {
+          (row as any).valor_unitario =
+            (row as ConfigInput).valor_centavos == null
+              ? null
+              : Number((row as ConfigInput).valor_centavos) / 100;
+        }
       if (kind === "pagadores")
         for (const row of result.rows)
           row.ocupacao = await this.unit.read.countOccupations({
@@ -320,6 +327,25 @@ export class EditalWorkflowService {
         if (!data.nome) throw ftError(422, "Nome obrigatorio");
         if (kind === "turnos" && data.hora_inicio! >= data.hora_fim!)
           throw ftError(422, "Turno deve terminar depois do inicio");
+        if (kind === "beneficios" && !itemId) {
+          const raw = data.valor_unitario;
+          const cents = raw == null ? null : Math.round(Number(raw) * 100);
+          if (raw != null && (!Number.isFinite(raw) || raw < 0 || Math.abs(raw * 100 - cents!) > 0.000001)) throw ftError(422, "Informe um valor válido, com até duas casas decimais");
+          const unlimited = data.estoque_ilimitado ?? true;
+          const initial = Number(data.quantidade_inicial ?? 0);
+          if (!unlimited && (!Number.isInteger(initial) || initial < 0 || initial > 1000000000)) throw ftError(422, "Informe a quantidade inicial do benefício");
+          data.valor_centavos = cents;
+          data.estoque_ilimitado = unlimited;
+          data.saldo = unlimited ? 0 : initial;
+          delete data.valor_unitario;
+          delete data.quantidade_inicial;
+        } else if (kind === "beneficios") {
+          delete data.valor_unitario;
+          delete data.quantidade_inicial;
+          delete data.valor_centavos;
+          delete data.estoque_ilimitado;
+          delete data.saldo;
+        }
       }
       return await this.unit.run(async (t) => {
         const edital = await this.edital(id, t);

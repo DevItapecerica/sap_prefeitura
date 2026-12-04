@@ -8,6 +8,8 @@ import { ConsultarHistoricoBeneficiosUseCase } from "../application/use-case/con
 import { ConsultarRelatorioBeneficiosUseCase } from "../application/use-case/consultar-relatorio-beneficios.use-case.js";
 import { ExportarRelatorioBeneficiosUseCase } from "../application/use-case/exportar-relatorio-beneficios.use-case.js";
 import { makeBeneficiosUnitOfWork } from "./makeBeneficiosUnitOfWork.js";
+import { GerenciarBeneficiosUseCase } from "../application/use-case/gerenciar-beneficios.use-case.js";
+import { RelatorioFinanceiroBeneficiosUseCase } from "../application/use-case/relatorio-financeiro-beneficios.use-case.js";
 
 export const makeBeneficiosMapper = () =>
   new BeneficiosMapper(new AesCryptService());
@@ -42,3 +44,5 @@ export const makeConsultarRelatorioBeneficios = () =>
   );
 export const makeExportarRelatorioBeneficios = () =>
   new ExportarRelatorioBeneficiosUseCase(makeConsultarRelatorioBeneficios());
+export const makeGerenciarBeneficios = () => new GerenciarBeneficiosUseCase(makeBeneficiosUnitOfWork(), makeBeneficiosMapper());
+export const makeRelatorioFinanceiroBeneficios = () => new RelatorioFinanceiroBeneficiosUseCase(makeBeneficiosUnitOfWork().read, new BeneficiosPolicy(), makeBeneficiosMapper());

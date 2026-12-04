@@ -19,6 +19,9 @@ export interface BenefitItemAttributes {
   beneficio_id: string;
   nome: string;
   descricao: string | null;
+  quantidade: number;
+  valor_centavos: number | null;
+  estoque_controlado: boolean;
 }
 export interface BenefitCoverageAttributes {
   edital_id: string;

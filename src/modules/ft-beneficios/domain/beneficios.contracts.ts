@@ -12,6 +12,12 @@ export interface Benefit {
   id: string;
   nome: string;
   descricao: string | null;
+  valor_centavos?: number | null;
+  valor_unitario?: number | null;
+  estoque_ilimitado?: boolean;
+  saldo?: number;
+  quantidade?: number;
+  estoque_controlado?: boolean;
 }
 export interface BenefitPerson {
   id: string;
@@ -32,6 +38,16 @@ export interface BenefitDelivery {
   responsavel_estorno: string | null;
   motivo_estorno: string | null;
   itens: Benefit[];
+}
+export interface BenefitPriceHistory {
+  id: string; beneficio_id: string; valor_anterior_centavos: number | null;
+  valor_novo_centavos: number | null; justificativa: string; autor_id: string;
+  responsavel?: string; alterado_em: string;
+}
+export interface BenefitMovement {
+  id: string; beneficio_id: string; entrega_id: string | null; tipo: string;
+  delta: number | null; saldo_apos: number | null; autor_id: string;
+  responsavel?: string; data: string; motivo: string | null;
 }
 export type BenefitParticipation = Participation & { pessoa_id: string };
 /** CPF is encrypted until the application mapper produces the public DTO. */
@@ -62,6 +78,9 @@ export interface BenefitReader {
     participationId: string,
   ): Promise<BenefitParticipationContext | null>;
   benefits(editalId: string): Promise<Benefit[]>;
+  benefit(editalId: string, benefitId: string): Promise<Benefit | null>;
+  prices(editalId: string, benefitId: string, query: BenefitQuery): Promise<Page<BenefitPriceHistory>>;
+  movements(editalId: string, benefitId: string, query: BenefitQuery): Promise<Page<BenefitMovement>>;
   currentDeliveries(
     editalId: string,
     personId: string,
@@ -83,6 +102,10 @@ export interface BenefitTransaction extends BenefitReader {
     editalId: string,
     participationId: string,
   ): Promise<BenefitParticipationContext | null>;
+  lockBenefit(editalId: string, benefitId: string): Promise<Benefit | null>;
+  updateBenefit(benefitId: string, values: Partial<Benefit>): Promise<Benefit>;
+  createPrice(row: Omit<BenefitPriceHistory, "id" | "responsavel">): Promise<void>;
+  createMovement(row: Omit<BenefitMovement, "id" | "responsavel">): Promise<void>;
   delivery(
     editalId: string,
     deliveryId: string,

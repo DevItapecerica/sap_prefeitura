@@ -6,7 +6,9 @@ export const object = (
   properties: Record<string, unknown>,
   required = Object.keys(properties),
 ) => ({ type: "object", additionalProperties: false, properties, required });
-const benefit = object({ id: uuid, nome: text, descricao: nullableText });
+const money = { anyOf: [{ type: "number", minimum: 0, maximum: 9999999.99 }, { type: "null" }] };
+const integer = { type: "integer", minimum: 0 };
+export const benefit = object({ id: uuid, nome: text, descricao: nullableText, valor_unitario: money, estoque_ilimitado: { type: "boolean" }, saldo: { type: "integer", minimum: 0 }, quantidade: { type: "integer", minimum: 1 }, estoque_controlado: { type: "boolean" } }, ["id", "nome", "descricao"]);
 export const delivery = object({
   id: uuid,
   edital_id: uuid,
@@ -29,17 +31,21 @@ export const preview = object({
   participacao_id: uuid,
   permitir_encerrados: { type: "boolean" },
   impedimento: nullableText,
+  versao: text,
   beneficios: {
     type: "array",
     items: object({
       id: uuid,
       nome: text,
       descricao: nullableText,
+      valor_unitario: money,
+      estoque_ilimitado: { type: "boolean" },
+      saldo: integer,
+      saldo_disponivel: { anyOf: [integer, { type: "null" }] },
       retirada: { anyOf: [delivery, { type: "null" }] },
-    }),
+    }, ["id", "nome", "descricao", "valor_unitario", "estoque_ilimitado", "saldo", "saldo_disponivel", "retirada"]),
   },
 });
-const integer = { type: "integer", minimum: 0 };
 export const history = object({
   rows: {
     type: "array",
@@ -86,6 +92,7 @@ export const query = object(
 );
 export const deliveryBody = object({
   operacao_id: uuid,
+  versao: { type: "string", pattern: "^[a-f0-9]{64}$" },
   beneficio_ids: {
     type: "array",
     minItems: 1,
@@ -94,6 +101,14 @@ export const deliveryBody = object({
     items: uuid,
   },
 });
+export const commandBase = { operacao_id: uuid, justificativa: { type: "string", minLength: 3, maxLength: 1000, pattern: "\\S" } };
+export const priceBody = object({ ...commandBase, valor_unitario: money });
+export const stockBody = object({ operacao_id: uuid, quantidade: { type: "integer", minimum: 1, maximum: 1000000 }, justificativa: { type: "string", maxLength: 1000 } }, ["operacao_id", "quantidade"]);
+export const adjustmentBody = object({ ...commandBase, quantidade: { type: "integer", minimum: -1000000, maximum: 1000000, not: { const: 0 } } });
+export const modeBody = object({ ...commandBase, estoque_ilimitado: { type: "boolean" }, saldo: { type: "integer", minimum: 0, maximum: 1000000000 } }, ["operacao_id", "justificativa", "estoque_ilimitado"]);
+export const pagedPrices = object({ rows: { type: "array", items: { type: "object", additionalProperties: true } }, count: integer });
+export const pagedMovements = pagedPrices;
+export const financialReport = { type: "object", additionalProperties: true };
 export const reverseBody = object({
   operacao_id: uuid,
   motivo: { type: "string", minLength: 3, maxLength: 1000, pattern: "\\S" },

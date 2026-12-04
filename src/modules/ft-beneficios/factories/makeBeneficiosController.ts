@@ -6,6 +6,8 @@ import {
   makeEstornarBeneficios,
   makeConsultarRelatorioBeneficios,
   makeExportarRelatorioBeneficios,
+  makeGerenciarBeneficios,
+  makeRelatorioFinanceiroBeneficios,
 } from "./beneficios.factories.js";
 
 export const makeBeneficiosController = () =>
@@ -16,4 +18,6 @@ export const makeBeneficiosController = () =>
     reverse: makeEstornarBeneficios(),
     report: makeConsultarRelatorioBeneficios(),
     csv: makeExportarRelatorioBeneficios(),
+    control: makeGerenciarBeneficios(),
+    financial: makeRelatorioFinanceiroBeneficios(),
   });

@@ -123,6 +123,9 @@ const itemProperties = {
   turno_nome_snapshot: { type: "string" },
   prorrogated: { type: "boolean" },
   descricao: { anyOf: [{ type: "string" }, { type: "null" }] },
+  valor_unitario: { anyOf: [{ type: "number", minimum: 0 }, { type: "null" }] },
+  estoque_ilimitado: { type: "boolean" },
+  saldo: integer(),
   data_falta: date,
   observacao: { anyOf: [{ type: "string" }, { type: "null" }] },
   data_ocorrencia: date,
@@ -179,7 +182,10 @@ const shiftBody = object({ nome: text, hora_inicio: time, hora_fim: time });
 const configBody = object({
   nome: text,
   descricao: { type: "string", maxLength: 2000 },
-});
+  valor_unitario: { anyOf: [{ type: "number", minimum: 0, maximum: 9999999.99 }, { type: "null" }] },
+  estoque_ilimitado: { type: "boolean" },
+  quantidade_inicial: integer(0, 1000000000),
+}, ["nome", "descricao"]);
 const registrationBody = object(
   { municipe_uuid: uuid, respostas: answers, motivo },
   ["municipe_uuid", "respostas"],

@@ -18,7 +18,7 @@ test("catalog exactly covers the approved module/action inventory without duplic
     servicos: 5,
     roles: 5,
     demandas_ti: 1,
-    ft: 69,
+    ft: 74,
     iptu: 1,
     municipes: 4,
     esporte: 14,

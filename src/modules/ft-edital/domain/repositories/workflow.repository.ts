@@ -116,6 +116,11 @@ export interface ConfigInput {
   hora_inicio?: string;
   hora_fim?: string;
   descricao?: string | null;
+  valor_unitario?: number | null;
+  valor_centavos?: number | null;
+  estoque_ilimitado?: boolean;
+  quantidade_inicial?: number;
+  saldo?: number;
 }
 export interface DatedRecord {
   id: string;

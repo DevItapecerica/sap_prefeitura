@@ -9,6 +9,7 @@ import {
   requiredProgram,
   requiredParticipation,
 } from "../utils/beneficios-errors.js";
+import { createHash } from "node:crypto";
 
 export class ConsultarBeneficiosParticipacaoUseCase {
   constructor(
@@ -35,6 +36,7 @@ export class ConsultarBeneficiosParticipacaoUseCase {
         person.id,
         month,
       );
+      const versao = createHash("sha256").update(JSON.stringify(benefits.map((b) => [b.id, b.valor_centavos ?? null, Boolean(b.estoque_ilimitado), Number(b.saldo || 0)]))).digest("hex");
       return {
         mes: month,
         pessoa: person,
@@ -46,8 +48,10 @@ export class ConsultarBeneficiosParticipacaoUseCase {
           month,
           now,
         ),
+        versao,
         beneficios: benefits.map((benefit) => ({
           ...benefit,
+          saldo_disponivel: benefit.estoque_ilimitado ? null : Number(benefit.saldo || 0),
           retirada:
             deliveries.find((delivery) =>
               delivery.itens.some((item) => item.id === benefit.id),

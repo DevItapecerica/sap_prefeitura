@@ -141,6 +141,11 @@ export const FT_BENEFICIOS_ACTIONS = [
   "entregar_beneficios",
   "estornar_entrega_beneficios",
   "gerar_relatorio_beneficios",
+  "consultar_estoque_beneficios",
+  "alterar_valor_beneficios",
+  "registrar_entrada_estoque_beneficios",
+  "ajustar_estoque_beneficios",
+  "gerar_relatorio_financeiro_beneficios",
 ] as const;
 export const FT_WORKFLOW_ACTIONS = [
   ...FT_ESTOQUE_ACTIONS,

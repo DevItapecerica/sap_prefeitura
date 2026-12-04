@@ -12,6 +12,8 @@ import type {
   Benefit,
   BenefitDelivery,
   BenefitQuery,
+  BenefitPriceHistory,
+  BenefitMovement,
   BenefitParticipationContext,
   BenefitReportSource,
   BenefitTransaction,
@@ -129,6 +131,10 @@ export class SequelizeBeneficiosRepository implements BenefitTransaction {
         id: item.beneficio_id,
         nome: item.nome,
         descricao: item.descricao,
+        quantidade: Number(item.quantidade || 1),
+        valor_centavos: item.valor_centavos == null ? null : Number(item.valor_centavos),
+        valor_unitario: item.valor_centavos == null ? null : Number(item.valor_centavos) / 100,
+        estoque_controlado: Boolean(item.estoque_controlado),
       })),
     };
   }
@@ -177,15 +183,51 @@ export class SequelizeBeneficiosRepository implements BenefitTransaction {
   async benefits(editalId: string): Promise<Benefit[]> {
     const rows: Model[] = await this.database.FtEditalBeneficio.findAll({
       where: { edital_id: editalId },
-      attributes: ["id", "nome", "descricao"],
+      attributes: ["id", "nome", "descricao", "valor_centavos", "estoque_ilimitado", "saldo"],
       order: [
         ["nome", "ASC"],
         ["id", "ASC"],
       ],
       ...this.scope(),
     });
-    return rows.map((row) => row.get({ plain: true }) as Benefit);
+    return rows.map((row) => this.toBenefit(row));
   }
+  private toBenefit(row: Model): Benefit {
+    const value = row.get({ plain: true }) as any;
+    return { ...value, valor_centavos: value.valor_centavos == null ? null : Number(value.valor_centavos), valor_unitario: value.valor_centavos == null ? null : Number(value.valor_centavos) / 100, estoque_ilimitado: Boolean(value.estoque_ilimitado), saldo: Number(value.saldo || 0) };
+  }
+  async benefit(editalId: string, benefitId: string) {
+    const row = await this.database.FtEditalBeneficio.findOne({ where: { id: benefitId, edital_id: editalId }, ...this.scope() });
+    return row ? this.toBenefit(row) : null;
+  }
+  async lockBenefit(editalId: string, benefitId: string) {
+    const row = await this.database.FtEditalBeneficio.findOne({ where: { id: benefitId, edital_id: editalId }, ...this.lock() });
+    return row ? this.toBenefit(row) : null;
+  }
+  async updateBenefit(benefitId: string, values: Partial<Benefit>) {
+    const row = await this.database.FtEditalBeneficio.findByPk(benefitId, this.lock());
+    if (!row) throw new BenefitRuleError("BENEFIT_NOT_FOUND", "Benefício não encontrado neste edital.");
+    const data: any = { ...values };
+    delete data.valor_unitario;
+    await row.update(data, this.scope());
+    return this.toBenefit(row);
+  }
+  async prices(editalId: string, benefitId: string, query: BenefitQuery) {
+    if (!(await this.benefit(editalId, benefitId))) return { rows: [], count: 0 };
+    const limit = Math.min(50, Math.max(1, Number(query.limit) || 20));
+    const result = await this.database.FtBeneficioPreco.findAndCountAll({ where: { beneficio_id: benefitId }, limit, offset: Math.max(0, Number(query.page) || 0) * limit, order: [["alterado_em", "DESC"], ["id", "DESC"]], ...this.scope() });
+    const rows = await Promise.all(result.rows.map(async (row: Model) => { const value = row.get({ plain: true }) as any; return { ...value, alterado_em: new Date(value.alterado_em).toISOString(), responsavel: await this.actorName(value.autor_id) } as BenefitPriceHistory; }));
+    return { rows, count: result.count };
+  }
+  async movements(editalId: string, benefitId: string, query: BenefitQuery) {
+    if (!(await this.benefit(editalId, benefitId))) return { rows: [], count: 0 };
+    const limit = Math.min(50, Math.max(1, Number(query.limit) || 20));
+    const result = await this.database.FtBeneficioMovimento.findAndCountAll({ where: { beneficio_id: benefitId }, limit, offset: Math.max(0, Number(query.page) || 0) * limit, order: [["data", "DESC"], ["id", "DESC"]], ...this.scope() });
+    const rows = await Promise.all(result.rows.map(async (row: Model) => { const value = row.get({ plain: true }) as any; return { ...value, data: new Date(value.data).toISOString(), responsavel: await this.actorName(value.autor_id) } as BenefitMovement; }));
+    return { rows, count: result.count };
+  }
+  async createPrice(row: Omit<BenefitPriceHistory, "id" | "responsavel">) { await this.database.FtBeneficioPreco.create({ ...row, alterado_em: new Date(row.alterado_em) }, this.scope()); }
+  async createMovement(row: Omit<BenefitMovement, "id" | "responsavel">) { await this.database.FtBeneficioMovimento.create({ ...row, data: new Date(row.data) }, this.scope()); }
   async currentDeliveries(editalId: string, personId: string, month: string) {
     const rows = await this.deliveries.findAll({
       where: {
@@ -352,6 +394,9 @@ export class SequelizeBeneficiosRepository implements BenefitTransaction {
         beneficio_id: item.id,
         nome: item.nome,
         descricao: item.descricao,
+        quantidade: item.quantidade || 1,
+        valor_centavos: item.valor_centavos ?? null,
+        estoque_controlado: Boolean(item.estoque_controlado),
       })),
       this.scope(),
     );

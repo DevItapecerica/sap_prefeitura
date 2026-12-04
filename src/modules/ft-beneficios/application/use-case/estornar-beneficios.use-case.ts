@@ -63,6 +63,14 @@ export class EstornarBeneficiosUseCase {
           responsavel_estorno: await ports.actorName(actor.id),
           motivo_estorno: reason,
         };
+        for (const item of delivery.itens.filter((row) => row.estoque_controlado)) {
+          const benefit = await ports.lockBenefit(id, item.id);
+          if (benefit) {
+            const saldo = Number(benefit.saldo || 0) + Number(item.quantidade || 1);
+            await ports.updateBenefit(benefit.id, { saldo });
+            await ports.createMovement({ beneficio_id: benefit.id, entrega_id: delivery.id, tipo: "estorno", delta: Number(item.quantidade || 1), saldo_apos: benefit.estoque_ilimitado ? null : saldo, autor_id: String(actor.id), data: this.clock().toISOString(), motivo: reason });
+          }
+        }
         await ports.reverse(reversed);
         await ports.audit({
           actor: { userId: actor.id },
