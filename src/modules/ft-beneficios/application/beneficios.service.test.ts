@@ -7,6 +7,8 @@ import type {
   BenefitUnitOfWork,
 } from "../domain/beneficios.contracts.js";
 import { BeneficiosPolicy } from "../domain/beneficios.policy.js";
+import { BeneficiosMapper } from "./mapper/beneficios.mapper.js";
+import { GerenciarBeneficiosUseCase } from "./use-case/gerenciar-beneficios.use-case.js";
 const now = new Date("2026-11-09T15:00:00Z");
 export function benefitFixture() {
   let source: BenefitReportSource = {
@@ -178,6 +180,36 @@ export function benefitFixture() {
   };
 }
 const actor = { id: 1, requestId: "request" };
+test("stock dashboard summary separates current finite, unlimited and unknown-value benefits", async () => {
+  const f = benefitFixture();
+  Object.assign(f.source().beneficios[0], {
+    valor_centavos: 1250,
+    valor_unitario: 12.5,
+    estoque_ilimitado: false,
+    saldo: 0,
+  });
+  Object.assign(f.source().beneficios[1], {
+    valor_centavos: null,
+    valor_unitario: null,
+    estoque_ilimitado: true,
+    saldo: 0,
+  });
+  const useCase = new GerenciarBeneficiosUseCase(
+    f.unit,
+    new BeneficiosMapper({
+      encrypt: async (value) => value,
+      decrypt: async (value) => value,
+    }),
+  );
+  assert.deepEqual(await useCase.stockSummary("edital"), {
+    beneficios: 2,
+    estoque_finito: 1,
+    estoque_ilimitado: 1,
+    saldo_finito: 0,
+    sem_estoque: 1,
+    sem_valor: 1,
+  });
+});
 test("finite stock is consumed, snapshotted and restored without changing the delivery price", async () => {
   const f = benefitFixture();
   Object.assign(f.source().beneficios[0], {
@@ -351,6 +383,10 @@ test("monthly report includes ended participants, deduplicates returns, filters 
   assert.equal(report.count, 2);
   assert.equal(report.rows.length, 1);
   assert.deepEqual(report.totais, { previstos: 2, retirados: 1, pendentes: 1 });
+  assert.deepEqual(report.por_beneficio, [
+    { beneficio_id: "b1", beneficio: "Cesta", previstos: 1, retirados: 1, pendentes: 0 },
+    { beneficio_id: "b2", beneficio: "Transporte", previstos: 1, retirados: 0, pendentes: 1 },
+  ]);
   assert.equal(
     (
       await f.service.report("edital", {

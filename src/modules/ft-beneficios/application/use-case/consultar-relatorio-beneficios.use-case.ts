@@ -89,6 +89,26 @@ export class ConsultarRelatorioBeneficiosUseCase {
           row.situacao ===
             (query.situacao === "retirados" ? "retirado" : "pendente"),
       );
+      const porBeneficio = source.beneficios
+        .filter(
+          (benefit) =>
+            !query.beneficio_id || benefit.id === query.beneficio_id,
+        )
+        .map((benefit) => {
+          const benefitRows = rows.filter(
+            (row) => row.beneficio_id === benefit.id,
+          );
+          const retirados = benefitRows.filter(
+            (row) => row.situacao === "retirado",
+          ).length;
+          return {
+            beneficio_id: benefit.id,
+            beneficio: benefit.nome,
+            previstos: benefitRows.length,
+            retirados,
+            pendentes: benefitRows.length - retirados,
+          };
+        });
       return {
         rows: filtered,
         count: filtered.length,
@@ -99,6 +119,7 @@ export class ConsultarRelatorioBeneficiosUseCase {
           pendentes: rows.filter((row) => row.situacao === "pendente").length,
         },
         beneficios: source.beneficios,
+        por_beneficio: porBeneficio,
       };
     });
   }

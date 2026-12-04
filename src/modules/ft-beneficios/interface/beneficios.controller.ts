@@ -74,6 +74,7 @@ export class BeneficiosController {
   };
   prices = (r: FastifyRequest<{ Params: BenefitParams; Querystring: BenefitQuery }>) => this.useCases.control!.prices(r.params.id, r.params.beneficioId, r.query);
   movements = (r: FastifyRequest<{ Params: BenefitParams; Querystring: BenefitQuery }>) => this.useCases.control!.movements(r.params.id, r.params.beneficioId, r.query);
+  stockSummary = (r: FastifyRequest<{ Params: EditalParams }>) => this.useCases.control!.stockSummary(r.params.id);
   price = (r: FastifyRequest<{ Params: BenefitParams; Body: unknown }>) => this.useCases.control!.price(r.params.id, r.params.beneficioId, r.body as any, { id: r.user.id, requestId: r.id });
   entry = (r: FastifyRequest<{ Params: BenefitParams; Body: unknown }>) => this.useCases.control!.entry(r.params.id, r.params.beneficioId, r.body as any, { id: r.user.id, requestId: r.id });
   adjustment = (r: FastifyRequest<{ Params: BenefitParams; Body: unknown }>) => this.useCases.control!.adjustment(r.params.id, r.params.beneficioId, r.body as any, { id: r.user.id, requestId: r.id });

@@ -30,6 +30,7 @@ import {
   pagedPrices,
   pagedMovements,
   financialReport,
+  stockSummary,
   response,
   metadata,
   viewConfig,
@@ -105,6 +106,22 @@ export const BeneficiosRouter: FastifyPluginAsync<{
       allow("consultar_entregas_beneficios"),
     ],
     handler: controller.history,
+  });
+  app.route<{ Params: EditalParams }>({
+    method: "GET",
+    url: "/:id/beneficios/estoque/resumo",
+    config: viewConfig,
+    schema: {
+      ...metadata,
+      summary: "Resumo da posicao atual do estoque de beneficios",
+      params: object({ id: uuid }),
+      response: response(stockSummary),
+    },
+    preHandler: [
+      allow("consultar_edital"),
+      allow("consultar_estoque_beneficios"),
+    ],
+    handler: controller.stockSummary,
   });
   app.route<{ Params: BenefitParams; Querystring: BenefitQuery }>({ method: "GET", url: "/:id/beneficios/:beneficioId/precos", config: viewConfig, schema: { ...metadata, summary: "Histórico de preços do benefício", params: object({ id: uuid, beneficioId: uuid }), querystring: query, response: response(pagedPrices) }, preHandler: [allow("consultar_edital"), allow("consultar_estoque_beneficios")], handler: controller.prices });
   app.route<{ Params: BenefitParams; Querystring: BenefitQuery }>({ method: "GET", url: "/:id/beneficios/:beneficioId/movimentacoes", config: viewConfig, schema: { ...metadata, summary: "Movimentações do estoque do benefício", params: object({ id: uuid, beneficioId: uuid }), querystring: query, response: response(pagedMovements) }, preHandler: [allow("consultar_edital"), allow("consultar_estoque_beneficios")], handler: controller.movements });

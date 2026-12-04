@@ -43,6 +43,7 @@ test("benefit HTTP guards, strict bodies and independent read/report/write permi
       mes: "2026-11",
       totais: { previstos: 0, retirados: 0, pendentes: 0 },
       beneficios: [],
+      por_beneficio: [],
     }),
     csv: async () => "Nome;CPF\r\nPessoa;00100200304",
   };

@@ -148,6 +148,25 @@ describe("GerarRelatorioFaltasFtUseCase", () => {
     assert.match(response.csv, /bolsista-2;Joao;12345678900;ativo;0;;/);
   });
 
+  it("resume participantes e faltas da competencia", async () => {
+    repository.faltasMaria = [
+      falta("2026-06-01"),
+      falta("2026-06-15"),
+      falta("2026-07-01"),
+    ];
+
+    assert.deepEqual(
+      await useCase.summary("edital-1", { mes: "2026-06" }),
+      {
+        mes: "2026-06",
+        participantes: 2,
+        participantes_com_falta: 1,
+        participantes_sem_falta: 1,
+        total_faltas: 2,
+      },
+    );
+  });
+
   it("usa mes atual quando query nao informa mes", async () => {
     await useCase.execute("edital-1");
 

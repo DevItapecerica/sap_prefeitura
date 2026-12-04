@@ -398,6 +398,49 @@ export const FtRelatorioRouter: FastifyPluginAsync<{
     handler: FtRelatorioController.gerarRelatorioFaltasEdital,
   });
 
+  fastify.route({
+    method: "GET",
+    url: "/edital/:id/faltas/resumo",
+    config: {
+      audit: {
+        failureAction: "VIEW",
+        module: "ft-relatorio",
+        resourceType: "resumo_faltas",
+        resourceIdParam: "id",
+      },
+    },
+    schema: {
+      tags: relatorioTags,
+      security: jwtSecurity,
+      summary: "Consultar resumo mensal de faltas do edital",
+      params: editalIdParamsSchema,
+      querystring: monthQuerySchema,
+      response: {
+        200: {
+          type: "object",
+          additionalProperties: false,
+          required: [
+            "mes",
+            "participantes",
+            "participantes_com_falta",
+            "participantes_sem_falta",
+            "total_faltas",
+          ],
+          properties: {
+            mes: { type: "string" },
+            participantes: { type: "integer", minimum: 0 },
+            participantes_com_falta: { type: "integer", minimum: 0 },
+            participantes_sem_falta: { type: "integer", minimum: 0 },
+            total_faltas: { type: "integer", minimum: 0 },
+          },
+        },
+        ...errorResponseSchema,
+      },
+    },
+    preHandler: allow("gerar_relatorio_faltas"),
+    handler: FtRelatorioController.resumoFaltasEdital,
+  });
+
   registerCsvRoute({
     url: "/edital/:id/presenca",
     summary: "Gerar lista mensal de presenca do edital",

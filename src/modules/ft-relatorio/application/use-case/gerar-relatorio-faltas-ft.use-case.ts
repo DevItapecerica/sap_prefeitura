@@ -34,4 +34,26 @@ export class GerarRelatorioFaltasFtUseCase {
       throw mapPeaadRuleError(error);
     }
   }
+
+  async summary(id: string, query: FtRelatorioFaltasQueryDto = {}) {
+    try {
+      const relatorio = await this.mensalHelper.execute(id, query);
+      const participantesComFalta = relatorio.bolsistas.filter(
+        (item) => item.faltas.length > 0,
+      ).length;
+      return {
+        mes: relatorio.mes,
+        participantes: relatorio.bolsistas.length,
+        participantes_com_falta: participantesComFalta,
+        participantes_sem_falta:
+          relatorio.bolsistas.length - participantesComFalta,
+        total_faltas: relatorio.bolsistas.reduce(
+          (total, item) => total + item.faltas.length,
+          0,
+        ),
+      };
+    } catch (error) {
+      throw mapPeaadRuleError(error);
+    }
+  }
 }

@@ -76,6 +76,16 @@ export const report = object({
     pendentes: integer,
   }),
   beneficios: { type: "array", items: benefit },
+  por_beneficio: {
+    type: "array",
+    items: object({
+      beneficio_id: uuid,
+      beneficio: text,
+      previstos: integer,
+      retirados: integer,
+      pendentes: integer,
+    }),
+  },
 });
 export const month = { type: "string", pattern: "^\\d{4}-(0[1-9]|1[0-2])$" };
 export const query = object(
@@ -109,6 +119,14 @@ export const modeBody = object({ ...commandBase, estoque_ilimitado: { type: "boo
 export const pagedPrices = object({ rows: { type: "array", items: { type: "object", additionalProperties: true } }, count: integer });
 export const pagedMovements = pagedPrices;
 export const financialReport = { type: "object", additionalProperties: true };
+export const stockSummary = object({
+  beneficios: integer,
+  estoque_finito: integer,
+  estoque_ilimitado: integer,
+  saldo_finito: integer,
+  sem_estoque: integer,
+  sem_valor: integer,
+});
 export const reverseBody = object({
   operacao_id: uuid,
   motivo: { type: "string", minLength: 3, maxLength: 1000, pattern: "\\S" },

@@ -298,6 +298,20 @@ export class FtRelatorioController {
       .send(relatorio.csv);
   };
 
+  static resumoFaltasEdital = async (
+    request: FastifyRequest<{
+      Params: { id: string };
+      Querystring: FtRelatorioFaltasQueryDto;
+    }>,
+    reply: FastifyReply,
+  ) =>
+    reply.send(
+      await gerarRelatorioFaltasFtUseCase.summary(
+        request.params.id,
+        request.query,
+      ),
+    );
+
   static gerarListaPresencaEdital = async (
     request: FastifyRequest<{
       Params: { id: string };

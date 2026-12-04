@@ -58,4 +58,17 @@ export class GerenciarBeneficiosUseCase {
   }
   prices(editalId: string, benefitId: string, query: BenefitQuery) { return this.unit.read.prices(editalId, benefitId, query); }
   movements(editalId: string, benefitId: string, query: BenefitQuery) { return this.unit.read.movements(editalId, benefitId, query); }
+  async stockSummary(editalId: string) {
+    requiredProgram(await this.unit.read.edital(editalId));
+    const benefits = await this.unit.read.benefits(editalId);
+    const finite = benefits.filter((row) => row.estoque_ilimitado === false);
+    return {
+      beneficios: benefits.length,
+      estoque_finito: finite.length,
+      estoque_ilimitado: benefits.length - finite.length,
+      saldo_finito: finite.reduce((total, row) => total + Number(row.saldo || 0), 0),
+      sem_estoque: finite.filter((row) => Number(row.saldo || 0) === 0).length,
+      sem_valor: benefits.filter((row) => row.valor_centavos == null).length,
+    };
+  }
 }
