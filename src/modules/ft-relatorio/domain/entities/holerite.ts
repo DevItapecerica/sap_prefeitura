@@ -1,4 +1,5 @@
 export interface Holerite {
+  cabecalho?: string;
   edital: string;
   competencia: string;
   pessoa: { id: string; nome: string; cpf: string };

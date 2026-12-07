@@ -42,6 +42,7 @@ export class GerarHoleriteUseCase {
       );
     const centavos = (value: number) => Math.round(value * 100);
     const data: Holerite = {
+      cabecalho: "RECIBO — PEAAD",
       edital: folha.snapshot.edital_nome || folha.edital_id,
       competencia: folha.mes,
       periodo: folha.snapshot.periodo,

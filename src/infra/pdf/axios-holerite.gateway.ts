@@ -33,12 +33,12 @@ export class AxiosHoleriteGateway implements PdfRenderer<Holerite> {
       return {
         file,
         contentType: "application/pdf",
-        contentDisposition: `attachment; filename="holerite-${data.competencia}-${data.pessoa.id.replace(/[^a-zA-Z0-9-]/g, "")}.pdf"`,
+        contentDisposition: `attachment; filename="recibo-${data.competencia}-${data.pessoa.id.replace(/[^a-zA-Z0-9-]/g, "")}.pdf"`,
       };
     } catch {
       recordDependency("pdf", "error", (performance.now() - started) / 1000);
       throw new AppError(
-        "Não foi possível gerar o holerite. Tente novamente.",
+        "Não foi possível gerar o recibo. Tente novamente.",
         502,
         "PDF_SERVICE_UNAVAILABLE",
       );

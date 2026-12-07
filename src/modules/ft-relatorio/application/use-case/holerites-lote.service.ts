@@ -48,7 +48,7 @@ export class HoleritesLoteService {
           if (pdf) {
             archive.append(
               pdf.file,
-              `holerite-${fileNameSlug(row.nome, "bolsista")}-${fileNameSlug(row.bolsista_id || "", "sem-id")}.pdf`,
+              `recibo-${fileNameSlug(row.nome, "bolsista")}-${fileNameSlug(row.bolsista_id || "", "sem-id")}.pdf`,
             );
             generated++;
           } else
@@ -58,7 +58,7 @@ export class HoleritesLoteService {
               row.bolsista_id || "",
               row.nome,
               row.bolsista_id
-                ? "Não foi possível gerar o PDF. Solicite o holerite individual novamente."
+                ? "Não foi possível gerar o PDF. Solicite o recibo individual novamente."
                 : "Identificador do bolsista não registrado na folha.",
             ]);
         }

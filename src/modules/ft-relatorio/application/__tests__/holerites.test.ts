@@ -97,6 +97,7 @@ test("holerite uses only the closed snapshot, masks CPF, preserves legacy values
   );
   assert.equal(await useCase.execute(personId, "edital", "2026-11"), pdf);
   assert.ok(payload);
+  assert.equal(payload.cabecalho, "RECIBO — PEAAD");
   assert.equal(payload.pessoa.cpf, "***.345.678-**");
   assert.equal(payload.edital, "Edital histórico");
   assert.equal(payload.demonstrativos.length, 2);

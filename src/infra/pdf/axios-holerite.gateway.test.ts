@@ -6,6 +6,7 @@ import type { Holerite } from "../../modules/ft-relatorio/domain/entities/holeri
 
 test("holerite adapter validates PDF bytes and MIME, timeout, request identity and safe recovery", async (t) => {
   const data: Holerite = {
+    cabecalho: "RECIBO — PEAAD",
     edital: "Edital",
     competencia: "2026-11",
     pessoa: { id: "id/unsafe", nome: "José", cpf: "***.345.678-**" },
@@ -33,7 +34,7 @@ test("holerite adapter validates PDF bytes and MIME, timeout, request identity a
   const gateway = new AxiosHoleriteGateway("http://pdf/api/v1/");
   assert.match(
     (await gateway.execute(data, "request")).contentDisposition,
-    /holerite-2026-11-idunsafe.pdf/,
+    /recibo-2026-11-idunsafe.pdf/,
   );
   for (const response of [
     {
@@ -55,7 +56,7 @@ test("holerite adapter validates PDF bytes and MIME, timeout, request identity a
     throw new Error("secret internal response");
   });
   await assert.rejects(gateway.execute(data), {
-    message: "Não foi possível gerar o holerite. Tente novamente.",
+    message: "Não foi possível gerar o recibo. Tente novamente.",
   });
   post.mock.mockImplementation(async () => ({
     data: Buffer.from("%PDF-recovered"),
